@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>2048 青藍版</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Helvetica Neue', Arial, 'PingFang TC', sans-serif;
+      background: #e8f6f7;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    h1 {
+      font-size: 2.8rem;
+      font-weight: 700;
+      color: #097988;
+      letter-spacing: 6px;
+      margin-bottom: 6px;
+    }
+
+    .subtitle {
+      font-size: 0.78rem;
+      color: #7BC4C4;
+      margin-bottom: 22px;
+      letter-spacing: 3px;
+      text-transform: uppercase;
+    }
+
+    .top-bar {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    .score-box {
+      background: #b6e2e2;
+      border-radius: 12px;
+      padding: 8px 20px;
+      text-align: center;
+      min-width: 90px;
+    }
+
+    .score-label {
+      font-size: 0.62rem;
+      color: #097988;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+    }
+
+    .score-value {
+      font-size: 1.4rem;
+      font-weight: 700;
+      color: #00A1B4;
+    }
+
+    .btn {
+      background: #00A1B4;
+      color: #fff;
+      border: none;
+      border-radius: 12px;
+      padding: 10px 22px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      letter-spacing: 1px;
+      transition: background 0.2s;
+    }
+
+    .btn:hover {
+      background: #097988;
+    }
+
+    .board-wrap {
+      background: #7BC4C4;
+      border-radius: 16px;
+      padding: 12px;
+    }
+
+    .board {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+    }
+
+    .cell {
+      width: 88px;
+      height: 88px;
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      transition: transform 0.1s ease;
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
+    }
+
+    .cell.pop {
+      animation: pop 0.15s ease;
+    }
+
+    @keyframes pop {
+      0% {
+        transform: scale(1);
+      }
+
+      50% {
+        transform: scale(1.18);
+      }
+
+      100% {
+        transform: scale(1);
+      }
+    }
+
+    .hint {
+      margin-top: 16px;
+      font-size: 0.78rem;
+      color: #53B0AE;
+      letter-spacing: 1px;
+      text-align: center;
+    }
+
+    .overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 161, 180, 0.35);
+      align-items: center;
+      justify-content: center;
+      z-index: 10;
+    }
+
+    .overlay.show {
+      display: flex;
+    }
+
+    .modal {
+      background: #e8f6f7;
+      border-radius: 20px;
+      padding: 40px 50px;
+      text-align: center;
+    }
+
+    .modal h2 {
+      font-size: 2rem;
+      color: #097988;
+      margin-bottom: 10px;
+    }
+
+    .modal p {
+      color: #53B0AE;
+      margin-bottom: 24px;
+      font-size: 1rem;
+    }
+
+    /* 版本切換導覽列 */
+    .version-nav {
+      display: flex;
+      gap: 12px;
+      margin-bottom: 24px;
+      background: #b6e2e2;
+      padding: 6px 12px;
+      border-radius: 20px;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.05);
+    }
+
+    .nav-item {
+      text-decoration: none;
+      color: #097988;
+      font-size: 0.85rem;
+      font-weight: 600;
+      padding: 6px 16px;
+      border-radius: 15px;
+      transition: all 0.2s ease;
+      letter-spacing: 1px;
+    }
+
+    .nav-item.active {
+      background: #00A1B4;
+      color: #ffffff;
+      box-shadow: 0 2px 6px rgba(0, 161, 180, 0.2);
+    }
+
+    .nav-item:hover:not(.active) {
+      background: rgba(0, 161, 180, 0.15);
+      color: #00A1B4;
+    }
+  </style>
+</head>
+
+<body>
+
+  <div class="version-nav">
+    <a href="index.html" class="nav-item">🦭 海豹干擾版</a>
+    <a href="pic.html" class="nav-item active">💎 青藍經典版</a>
+    <a href="morandi.html" class="nav-item">🎨 莫蘭迪版</a>
+  </div>
+
+  <h1>2048</h1>
+  <p class="subtitle">Join the numbers and get the 2048 title!</p>
+
+  <div class="top-bar">
+    <div class="score-box">
+      <div class="score-label">分數</div>
+      <div class="score-value" id="score">0</div>
+    </div>
+    <div class="score-box">
+      <div class="score-label">最高</div>
+      <div class="score-value" id="best">0</div>
+    </div>
+    <button class="btn" onclick="newGame()">新遊戲</button>
+  </div>
+
+  <div class="board-wrap">
+    <div class="board" id="board"></div>
+  </div>
+
+  <p class="hint">← → ↑ ↓ 方向鍵移動 · 手機可滑動</p>
+
+  <div class="overlay" id="overlay">
+    <div class="modal">
+      <h2 id="modal-title">遊戲結束</h2>
+      <p id="modal-msg">無法移動了！</p>
+      <button class="btn" onclick="newGame(); closeOverlay()">再來一次</button>
+    </div>
+  </div>
+
+  <script>
+    // 帽貝 #98DDDF  水空色 #7BC4C4  綠松石 #53B0AE  藍鳥 #00A1B4  比斯開灣 #097988
+    // 從最淺到最深，數字越大越深越飽和
+    const COLORS = {
+      0: { bg: '#caeef0', color: 'transparent', fs: '1.6rem' },
+      2: { bg: '#d8f2f3', color: '#5bbfc2', fs: '1.6rem' },
+      4: { bg: '#b8e8ea', color: '#3a9fa2', fs: '1.6rem' },
+      8: { bg: '#98DDDF', color: '#ffffff', fs: '1.6rem' },
+      16: { bg: '#7BC4C4', color: '#ffffff', fs: '1.6rem' },
+      32: { bg: '#63baba', color: '#ffffff', fs: '1.6rem' },
+      64: { bg: '#53B0AE', color: '#ffffff', fs: '1.6rem' },
+      128: { bg: '#3aa09e', color: '#ffffff', fs: '1.35rem' },
+      256: { bg: '#00A1B4', color: '#ffffff', fs: '1.35rem' },
+      512: { bg: '#0090a2', color: '#ffffff', fs: '1.35rem' },
+      1024: { bg: '#097988', color: '#caeef0', fs: '1.1rem' },
+      2048: { bg: '#065f6e', color: '#98DDDF', fs: '1.1rem' },
+    };
+
+    let grid, score, best = 0;
+
+    function newGame() {
+      grid = Array.from({ length: 4 }, () => Array(4).fill(0));
+      score = 0;
+      addRandom(); addRandom();
+      render();
+    }
+
+    function addRandom() {
+      const empty = [];
+      for (let r = 0; r < 4; r++)
+        for (let c = 0; c < 4; c++)
+          if (grid[r][c] === 0) empty.push([r, c]);
+      if (!empty.length) return;
+      const [r, c] = empty[Math.floor(Math.random() * empty.length)];
+      grid[r][c] = Math.random() < 0.85 ? 2 : 4;
+    }
+
+    function render() {
+      document.getElementById('score').textContent = score;
+      if (score > best) { best = score; document.getElementById('best').textContent = best; }
+      const board = document.getElementById('board');
+      board.innerHTML = '';
+      for (let r = 0; r < 4; r++) {
+        for (let c = 0; c < 4; c++) {
+          const v = grid[r][c];
+          const col = COLORS[v] || { bg: '#044d58', color: '#98DDDF', fs: '1rem' };
+          const cell = document.createElement('div');
+          cell.className = 'cell';
+          cell.style.background = col.bg;
+          cell.style.color = col.color;
+          cell.style.fontSize = col.fs;
+          cell.textContent = v || '';
+          board.appendChild(cell);
+        }
+      }
+    }
+
+    function slide(row) {
+      let arr = row.filter(x => x);
+      let merged = false;
+      for (let i = 0; i < arr.length - 1; i++) {
+        if (!merged && arr[i] === arr[i + 1]) {
+          arr[i] *= 2; score += arr[i];
+          arr.splice(i + 1, 1);
+          merged = true;
+        } else merged = false;
+      }
+      while (arr.length < 4) arr.push(0);
+      return arr;
+    }
+
+    function move(dir) {
+      const prev = JSON.stringify(grid);
+      if (dir === 'left') for (let r = 0; r < 4; r++) grid[r] = slide(grid[r]);
+      else if (dir === 'right') for (let r = 0; r < 4; r++) grid[r] = slide([...grid[r]].reverse()).reverse();
+      else if (dir === 'up') {
+        for (let c = 0; c < 4; c++) {
+          const col = slide([grid[0][c], grid[1][c], grid[2][c], grid[3][c]]);
+          for (let r = 0; r < 4; r++) grid[r][c] = col[r];
+        }
+      } else if (dir === 'down') {
+        for (let c = 0; c < 4; c++) {
+          const col = slide([grid[3][c], grid[2][c], grid[1][c], grid[0][c]]);
+          for (let r = 0; r < 4; r++) grid[r][c] = col[3 - r];
+        }
+      }
+      if (JSON.stringify(grid) !== prev) {
+        addRandom(); render(); checkWin();
+        if (!canMove()) showOverlay('遊戲結束', '無法繼續移動了！');
+      }
+    }
+
+    function checkWin() {
+      for (let r = 0; r < 4; r++)
+        for (let c = 0; c < 4; c++)
+          if (grid[r][c] === 2048) showOverlay('🎉 恭喜達成！', '你拼出了 2048！');
+    }
+
+    function canMove() {
+      for (let r = 0; r < 4; r++)
+        for (let c = 0; c < 4; c++) {
+          if (grid[r][c] === 0) return true;
+          if (c < 3 && grid[r][c] === grid[r][c + 1]) return true;
+          if (r < 3 && grid[r][c] === grid[r + 1][c]) return true;
+        }
+      return false;
+    }
+
+    function showOverlay(title, msg) {
+      document.getElementById('modal-title').textContent = title;
+      document.getElementById('modal-msg').textContent = msg;
+      document.getElementById('overlay').classList.add('show');
+    }
+
+    function closeOverlay() {
+      document.getElementById('overlay').classList.remove('show');
+    }
+
+    document.addEventListener('keydown', e => {
+      const map = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' };
+      if (map[e.key]) { e.preventDefault(); move(map[e.key]); }
+    });
+
+    let tx = 0, ty = 0;
+    document.getElementById('board').addEventListener('touchstart', e => {
+      tx = e.touches[0].clientX; ty = e.touches[0].clientY;
+    }, { passive: true });
+    document.getElementById('board').addEventListener('touchend', e => {
+      const dx = e.changedTouches[0].clientX - tx;
+      const dy = e.changedTouches[0].clientY - ty;
+      if (Math.abs(dx) > Math.abs(dy)) move(dx > 0 ? 'right' : 'left');
+      else move(dy > 0 ? 'down' : 'up');
+    }, { passive: true });
+
+    newGame();
+  </script>
+</body>
+
+</html>

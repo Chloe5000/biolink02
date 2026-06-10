@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>2048 海豹干擾版</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Helvetica Neue', Arial, 'PingFang TC', sans-serif;
+    background: #e8f6f7;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+  }
+
+  h1 {
+    font-size: 2.8rem;
+    font-weight: 700;
+    color: #097988;
+    letter-spacing: 6px;
+    margin-bottom: 6px;
+  }
+
+  .subtitle {
+    font-size: 0.78rem;
+    color: #7BC4C4;
+    margin-bottom: 22px;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+  }
+
+  .top-bar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 18px;
+  }
+
+  .score-box {
+    background: #b6e2e2;
+    border-radius: 12px;
+    padding: 8px 20px;
+    text-align: center;
+    min-width: 90px;
+  }
+
+  .score-label {
+    font-size: 0.62rem;
+    color: #097988;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+  }
+
+  .score-value {
+    font-size: 1.4rem;
+    font-weight: 700;
+    color: #00A1B4;
+  }
+
+  .btn {
+    background: #00A1B4;
+    color: #fff;
+    border: none;
+    border-radius: 12px;
+    padding: 10px 22px;
+    font-size: 0.9rem;
+    font-weight: 600;
+    cursor: pointer;
+    letter-spacing: 1px;
+    transition: background 0.2s;
+  }
+
+  .btn:hover { background: #097988; }
+
+  .seal-controls {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 14px;
+    font-size: 0.82rem;
+    color: #097988;
+  }
+
+  .seal-controls label { font-weight: 600; letter-spacing: 1px; }
+
+  .seal-controls select {
+    background: #b6e2e2;
+    border: none;
+    border-radius: 8px;
+    padding: 5px 12px;
+    color: #097988;
+    font-weight: 600;
+    font-size: 0.82rem;
+    cursor: pointer;
+  }
+
+  /* 棋盤外層：相對定位，讓海豹可以絕對定位在上面 */
+  .board-outer {
+    position: relative;
+    display: inline-block;
+  }
+
+  .board-wrap {
+    background: #7BC4C4;
+    border-radius: 16px;
+    padding: 12px;
+  }
+
+  .board {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 10px;
+  }
+
+  .cell {
+    width: 88px;
+    height: 88px;
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    transition: transform 0.1s ease;
+    text-shadow: 0 1px 3px rgba(0,0,0,0.15);
+  }
+
+  .cell.pop { animation: pop 0.15s ease; }
+  @keyframes pop {
+    0%   { transform: scale(1); }
+    50%  { transform: scale(1.18); }
+    100% { transform: scale(1); }
+  }
+
+  /* 海豹遮擋物 */
+  .seal {
+    position: absolute;
+    width: 96px;
+    height: 96px;
+    border-radius: 50%;
+    object-fit: cover;
+    border: 3px solid #fff;
+    box-shadow: 0 2px 12px rgba(0,0,0,0.18);
+    pointer-events: none;
+    transition: top 0.45s cubic-bezier(.4,1.4,.6,1), left 0.45s cubic-bezier(.4,1.4,.6,1);
+    z-index: 5;
+    cursor: default;
+  }
+
+  /* 海豹搖擺動畫 */
+  @keyframes wobble {
+    0%   { transform: rotate(-6deg) scale(1); }
+    25%  { transform: rotate(5deg) scale(1.04); }
+    50%  { transform: rotate(-4deg) scale(1); }
+    75%  { transform: rotate(6deg) scale(1.03); }
+    100% { transform: rotate(-6deg) scale(1); }
+  }
+
+  .seal { animation: wobble 2.2s ease-in-out infinite; }
+
+  .hint {
+    margin-top: 14px;
+    font-size: 0.78rem;
+    color: #53B0AE;
+    letter-spacing: 1px;
+    text-align: center;
+  }
+
+  .overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,161,180,0.35);
+    align-items: center;
+    justify-content: center;
+    z-index: 20;
+  }
+
+  .overlay.show { display: flex; }
+
+  .modal {
+    background: #e8f6f7;
+    border-radius: 20px;
+    padding: 40px 50px;
+    text-align: center;
+  }
+
+  .modal h2 { font-size: 2rem; color: #097988; margin-bottom: 10px; }
+  .modal p  { color: #53B0AE; margin-bottom: 24px; font-size: 1rem; }
+
+  /* 版本切換導覽列 */
+  .version-nav {
+    display: flex;
+    gap: 12px;
+    margin-bottom: 24px;
+    background: #b6e2e2;
+    padding: 6px 12px;
+    border-radius: 20px;
+    box-shadow: 0 4px 10px rgba(0,0,0,0.05);
+  }
+
+  .nav-item {
+    text-decoration: none;
+    color: #097988;
+    font-size: 0.85rem;
+    font-weight: 600;
+    padding: 6px 16px;
+    border-radius: 15px;
+    transition: all 0.2s ease;
+    letter-spacing: 1px;
+  }
+
+  .nav-item.active {
+    background: #00A1B4;
+    color: #ffffff;
+    box-shadow: 0 2px 6px rgba(0, 161, 180, 0.2);
+  }
+
+  .nav-item:hover:not(.active) {
+    background: rgba(0, 161, 180, 0.15);
+    color: #00A1B4;
+  }
+</style>
+</head>
+<body>
+
+<div class="version-nav">
+  <a href="index.html" class="nav-item active">🦭 海豹干擾版</a>
+  <a href="pic.html" class="nav-item">💎 青藍經典版</a>
+  <a href="morandi.html" class="nav-item">🎨 莫蘭迪版</a>
+</div>
+
+<h1>2048</h1>
+<p class="subtitle">Join the numbers and get the "<strong style="font-weight:700;">2048</strong>" title!</p>
+
+<div class="top-bar">
+  <div class="score-box">
+    <div class="score-label">分數</div>
+    <div class="score-value" id="score">0</div>
+  </div>
+  <div class="score-box">
+    <div class="score-label">最高</div>
+    <div class="score-value" id="best">0</div>
+  </div>
+  <button class="btn" onclick="newGame()">新遊戲</button>
+</div>
+
+<div class="seal-controls">
+  <label>🦭 海豹數量</label>
+  <select id="sealCount" onchange="setSealCount()">
+    <option value="1">1 隻（輕鬆）</option>
+    <option value="2" selected>2 隻（普通）</option>
+    <option value="3">3 隻（困難）</option>
+    <option value="4">4 隻（地獄）</option>
+  </select>
+</div>
+
+<div class="board-outer" id="boardOuter">
+  <div class="board-wrap">
+    <div class="board" id="board"></div>
+  </div>
+  <!-- 海豹會動態插入這裡 -->
+</div>
+
+<p class="hint">← → ↑ ↓ 方向鍵移動 · 手機可滑動 · 小心海豹！🦭</p>
+
+<div class="overlay" id="overlay">
+  <div class="modal">
+    <h2 id="modal-title">遊戲結束</h2>
+    <p id="modal-msg">無法移動了！</p>
+    <button class="btn" onclick="newGame(); closeOverlay()">再來一次</button>
+  </div>
+</div>
+
+<script>
+const SEAL_SRC = 'data:image/jpeg;base64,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';
+
+const COLORS = {
+  0:    { bg: '#caeef0', color: 'transparent',  fs: '1.6rem' },
+  2:    { bg: '#d8f2f3', color: '#5bbfc2',       fs: '1.6rem' },
+  4:    { bg: '#b8e8ea', color: '#3a9fa2',       fs: '1.6rem' },
+  8:    { bg: '#98DDDF', color: '#ffffff',       fs: '1.6rem' },
+  16:   { bg: '#7BC4C4', color: '#ffffff',       fs: '1.6rem' },
+  32:   { bg: '#63baba', color: '#ffffff',       fs: '1.6rem' },
+  64:   { bg: '#53B0AE', color: '#ffffff',       fs: '1.6rem' },
+  128:  { bg: '#3aa09e', color: '#ffffff',       fs: '1.35rem' },
+  256:  { bg: '#00A1B4', color: '#ffffff',       fs: '1.35rem' },
+  512:  { bg: '#0090a2', color: '#ffffff',       fs: '1.35rem' },
+  1024: { bg: '#097988', color: '#caeef0',       fs: '1.1rem' },
+  2048: { bg: '#065f6e', color: '#98DDDF',       fs: '1.1rem' },
+};
+
+let grid, score, best = 0;
+let sealCount = 2;
+let sealEls = [];
+let sealTimers = [];
+
+// 棋盤內每格的中心座標（相對 boardOuter）
+// padding 12, gap 10, cell 88
+// 格子左上角 x = 12 + col*(88+10), y = 12 + row*(88+10)
+function cellCenter(row, col) {
+  const x = 12 + col * 98 + 44;
+  const y = 12 + row * 98 + 44;
+  return { x, y };
+}
+
+function boardSize() {
+  return 12 * 2 + 4 * 88 + 3 * 10; // 430
+}
+
+function randomCellPos() {
+  const r = Math.floor(Math.random() * 4);
+  const c = Math.floor(Math.random() * 4);
+  const { x, y } = cellCenter(r, c);
+  return { x: x - 48, y: y - 48 }; // 96/2=48，置中
+}
+
+function createSeals() {
+  // 清除舊海豹
+  sealEls.forEach(el => el.remove());
+  sealTimers.forEach(t => clearInterval(t));
+  sealEls = [];
+  sealTimers = [];
+
+  const outer = document.getElementById('boardOuter');
+
+  for (let i = 0; i < sealCount; i++) {
+    const img = document.createElement('img');
+    img.className = 'seal';
+    img.src = SEAL_SRC;
+    img.alt = '海豹';
+    // 每隻海豹動畫偏移，不同步
+    img.style.animationDelay = (i * 0.55) + 's';
+    const pos = randomCellPos();
+    img.style.left = pos.x + 'px';
+    img.style.top  = pos.y + 'px';
+    outer.appendChild(img);
+    sealEls.push(img);
+
+    // 每隻海豹獨立移動計時器，間隔略有差異
+    const interval = 1800 + i * 400 + Math.random() * 600;
+    const timer = setInterval(() => moveSeal(img), interval);
+    sealTimers.push(timer);
+  }
+}
+
+function moveSeal(img) {
+  const pos = randomCellPos();
+  img.style.left = pos.x + 'px';
+  img.style.top  = pos.y + 'px';
+}
+
+function setSealCount() {
+  sealCount = parseInt(document.getElementById('sealCount').value);
+  createSeals();
+}
+
+function newGame() {
+  grid = Array.from({ length: 4 }, () => Array(4).fill(0));
+  score = 0;
+  addRandom(); addRandom();
+  render();
+  createSeals();
+}
+
+function addRandom() {
+  const empty = [];
+  for (let r = 0; r < 4; r++)
+    for (let c = 0; c < 4; c++)
+      if (grid[r][c] === 0) empty.push([r, c]);
+  if (!empty.length) return;
+  const [r, c] = empty[Math.floor(Math.random() * empty.length)];
+  grid[r][c] = Math.random() < 0.85 ? 2 : 4;
+}
+
+function render() {
+  document.getElementById('score').textContent = score;
+  if (score > best) { best = score; document.getElementById('best').textContent = best; }
+  const board = document.getElementById('board');
+  board.innerHTML = '';
+  for (let r = 0; r < 4; r++) {
+    for (let c = 0; c < 4; c++) {
+      const v = grid[r][c];
+      const col = COLORS[v] || { bg: '#044d58', color: '#98DDDF', fs: '1rem' };
+      const cell = document.createElement('div');
+      cell.className = 'cell';
+      cell.style.background = col.bg;
+      cell.style.color = col.color;
+      cell.style.fontSize = col.fs;
+      cell.textContent = v || '';
+      board.appendChild(cell);
+    }
+  }
+}
+
+function slide(row) {
+  let arr = row.filter(x => x);
+  let merged = false;
+  for (let i = 0; i < arr.length - 1; i++) {
+    if (!merged && arr[i] === arr[i + 1]) {
+      arr[i] *= 2; score += arr[i];
+      arr.splice(i + 1, 1);
+      merged = true;
+    } else merged = false;
+  }
+  while (arr.length < 4) arr.push(0);
+  return arr;
+}
+
+function move(dir) {
+  const prev = JSON.stringify(grid);
+  if (dir === 'left')  for (let r = 0; r < 4; r++) grid[r] = slide(grid[r]);
+  else if (dir === 'right') for (let r = 0; r < 4; r++) grid[r] = slide([...grid[r]].reverse()).reverse();
+  else if (dir === 'up') {
+    for (let c = 0; c < 4; c++) {
+      const col = slide([grid[0][c], grid[1][c], grid[2][c], grid[3][c]]);
+      for (let r = 0; r < 4; r++) grid[r][c] = col[r];
+    }
+  } else if (dir === 'down') {
+    for (let c = 0; c < 4; c++) {
+      const col = slide([grid[3][c], grid[2][c], grid[1][c], grid[0][c]]);
+      for (let r = 0; r < 4; r++) grid[r][c] = col[3 - r];
+    }
+  }
+  if (JSON.stringify(grid) !== prev) {
+    addRandom(); render(); checkWin();
+    if (!canMove()) showOverlay('遊戲結束', '無法繼續移動了！');
+  }
+}
+
+function checkWin() {
+  for (let r = 0; r < 4; r++)
+    for (let c = 0; c < 4; c++)
+      if (grid[r][c] === 2048) showOverlay('🎉 恭喜達成！', '你拼出了 2048！');
+}
+
+function canMove() {
+  for (let r = 0; r < 4; r++)
+    for (let c = 0; c < 4; c++) {
+      if (grid[r][c] === 0) return true;
+      if (c < 3 && grid[r][c] === grid[r][c+1]) return true;
+      if (r < 3 && grid[r][c] === grid[r+1][c]) return true;
+    }
+  return false;
+}
+
+function showOverlay(title, msg) {
+  document.getElementById('modal-title').textContent = title;
+  document.getElementById('modal-msg').textContent = msg;
+  document.getElementById('overlay').classList.add('show');
+}
+
+function closeOverlay() {
+  document.getElementById('overlay').classList.remove('show');
+}
+
+document.addEventListener('keydown', e => {
+  const map = { ArrowLeft:'left', ArrowRight:'right', ArrowUp:'up', ArrowDown:'down' };
+  if (map[e.key]) { e.preventDefault(); move(map[e.key]); }
+});
+
+let tx = 0, ty = 0;
+document.getElementById('board').addEventListener('touchstart', e => {
+  tx = e.touches[0].clientX; ty = e.touches[0].clientY;
+}, { passive: true });
+document.getElementById('board').addEventListener('touchend', e => {
+  const dx = e.changedTouches[0].clientX - tx;
+  const dy = e.changedTouches[0].clientY - ty;
+  if (Math.abs(dx) > Math.abs(dy)) move(dx > 0 ? 'right' : 'left');
+  else move(dy > 0 ? 'down' : 'up');
+}, { passive: true });
+
+newGame();
+</script>
+</body>
+</html>
